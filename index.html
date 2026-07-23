@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07111f">
+  <title>DriveAlert Mobile</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div>
+        <h1>DriveAlert</h1>
+        <p id="subtitle">Detecção de fadiga pelo celular</p>
+      </div>
+      <button id="settingsButton" class="icon-button" aria-label="Configurações">⚙️</button>
+    </header>
+
+    <section class="camera-card">
+      <video id="camera" autoplay muted playsinline></video>
+      <div id="cameraPlaceholder" class="camera-placeholder">
+        <strong>Câmera desligada</strong>
+        <span>Toque em “Iniciar” para permitir o acesso.</span>
+      </div>
+      <div class="camera-overlay">
+        <span id="faceBadge" class="badge neutral">Sem análise</span>
+        <span id="mqttBadge" class="badge offline">ESP offline</span>
+      </div>
+    </section>
+
+    <section id="stateCard" class="state-card normal">
+      <span class="state-label">ESTADO</span>
+      <strong id="stateText">PRONTO</strong>
+      <span id="eventText">Configure o MQTT e inicie a câmera.</span>
+    </section>
+
+    <section class="score-card">
+      <div class="score-header">
+        <span>Índice de fadiga</span>
+        <strong><span id="scoreValue">0</span>/100</strong>
+      </div>
+      <div class="progress-track">
+        <div id="scoreBar" class="progress-bar"></div>
+      </div>
+    </section>
+
+    <section class="metrics-grid">
+      <article><span>Olhos fechados</span><strong id="eyeDuration">0,00 s</strong></article>
+      <article><span>Cabeça baixa</span><strong id="headDuration">0,00 s</strong></article>
+      <article><span>EAR</span><strong id="earValue">0,000</strong></article>
+      <article><span>Boca</span><strong id="mouthValue">0,000</strong></article>
+      <article><span>PERCLOS</span><strong id="perclosValue">0%</strong></article>
+      <article><span>Piscadas</span><strong id="blinkValue">0</strong></article>
+    </section>
+
+    <section class="controls">
+      <button id="startButton" class="primary">Iniciar</button>
+      <button id="calibrateButton">Recalibrar</button>
+      <button id="testButton">Testar sirene</button>
+      <button id="stopButton" class="danger">Parar</button>
+    </section>
+
+    <p class="footnote">Mantenha esta página aberta, a tela ligada e o celular fixo no suporte.</p>
+  </main>
+
+  <dialog id="settingsDialog">
+    <form id="settingsForm" method="dialog">
+      <div class="dialog-header">
+        <h2>Conexão do ESP32</h2>
+        <button id="closeSettings" type="button" class="icon-button">✕</button>
+      </div>
+
+      <label>
+        URL WebSocket do HiveMQ
+        <input id="brokerUrl" required placeholder="wss://seu-cluster.hivemq.cloud:8884/mqtt">
+      </label>
+
+      <label>
+        Usuário MQTT
+        <input id="mqttUser" required autocomplete="username">
+      </label>
+
+      <label>
+        Senha MQTT
+        <input id="mqttPassword" required type="password" autocomplete="current-password">
+      </label>
+
+      <label>
+        Identificador do dispositivo
+        <input id="deviceId" required value="drivealert-pedro-01" pattern="[a-zA-Z0-9_-]+">
+      </label>
+
+      <p class="dialog-note">Use uma credencial exclusiva do DriveAlert. Os dados ficam salvos somente neste navegador.</p>
+
+      <button class="primary" type="submit">Salvar e conectar</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
