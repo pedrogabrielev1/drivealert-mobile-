@@ -5,35 +5,231 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07111f">
   <title>DriveAlert Mobile</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js"></script>
+  <style>
+:root {
+  color-scheme: dark;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --background: #07111f;
+  --surface: #101d2e;
+  --surface-soft: #16263a;
+  --text: #f4f8ff;
+  --muted: #9fb0c7;
+  --primary: #31a8ff;
+  --normal: #2bd576;
+  --warning: #ffc857;
+  --danger: #ff4d5d;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at top, #122943, var(--background) 55%);
+  color: var(--text);
+}
+
+button, input { font: inherit; }
+button { touch-action: manipulation; }
+
+.app {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+h1, h2, p { margin: 0; }
+h1 { font-size: 1.55rem; }
+.topbar p, .footnote, .dialog-note { color: var(--muted); }
+
+.icon-button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.camera-card {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: 22px;
+  background: #02060b;
+  box-shadow: 0 18px 60px #0008;
+}
+
+#camera {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.camera-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--muted);
+  padding: 24px;
+}
+
+.camera-placeholder strong { color: var(--text); }
+.camera-overlay {
+  position: absolute;
+  inset: 12px 12px auto;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.badge {
+  padding: 7px 11px;
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 800;
+  background: #000a;
+  backdrop-filter: blur(8px);
+}
+.badge.online { color: var(--normal); }
+.badge.offline { color: var(--danger); }
+.badge.neutral { color: var(--muted); }
+.badge.detected { color: var(--primary); }
+.badge.risk { color: var(--danger); }
+
+.state-card, .score-card, .metrics-grid article {
+  background: linear-gradient(145deg, #15253a, #0e1a2a);
+  border: 1px solid #ffffff10;
+  box-shadow: 0 12px 35px #0004;
+}
+
+.state-card {
+  margin-top: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  display: grid;
+  gap: 5px;
+  border-left: 6px solid var(--normal);
+}
+.state-card.warning { border-left-color: var(--warning); }
+.state-card.danger { border-left-color: var(--danger); animation: pulse 1s infinite; }
+.state-label { color: var(--muted); font-size: .72rem; font-weight: 800; letter-spacing: .13em; }
+#stateText { font-size: 1.45rem; }
+#eventText { color: var(--muted); }
+
+.score-card { margin-top: 12px; padding: 16px; border-radius: 18px; }
+.score-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
+.progress-track { height: 14px; overflow: hidden; border-radius: 999px; background: #ffffff14; }
+.progress-bar { width: 0; height: 100%; background: var(--normal); transition: width .25s ease, background .25s ease; }
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+.metrics-grid article { border-radius: 16px; padding: 14px; display: grid; gap: 5px; }
+.metrics-grid span { color: var(--muted); font-size: .78rem; }
+.metrics-grid strong { font-size: 1.05rem; }
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.controls button, dialog button[type="submit"] {
+  min-height: 50px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-weight: 800;
+}
+.controls .primary, dialog .primary { background: var(--primary); color: #001522; }
+.controls .danger { background: #4b1821; color: #ffb2ba; }
+.footnote { text-align: center; margin-top: 15px; font-size: .78rem; line-height: 1.45; }
+
+dialog {
+  width: min(520px, calc(100% - 24px));
+  border: 1px solid #ffffff1c;
+  border-radius: 22px;
+  background: #0d1928;
+  color: var(--text);
+  padding: 0;
+}
+dialog::backdrop { background: #000b; backdrop-filter: blur(5px); }
+#settingsForm { padding: 20px; display: grid; gap: 15px; }
+.dialog-header { display: flex; align-items: center; justify-content: space-between; }
+label { display: grid; gap: 7px; color: var(--muted); font-size: .85rem; }
+input {
+  width: 100%;
+  border: 1px solid #ffffff1a;
+  border-radius: 12px;
+  background: #07111f;
+  color: var(--text);
+  padding: 13px;
+  outline: none;
+}
+input:focus { border-color: var(--primary); }
+.dialog-note { font-size: .76rem; line-height: 1.45; }
+
+@keyframes pulse {
+  50% { box-shadow: 0 0 0 7px #ff4d5d20, 0 12px 35px #0004; }
+}
+
+@media (min-width: 620px) {
+  .metrics-grid { grid-template-columns: repeat(3, 1fr); }
+  .controls { grid-template-columns: repeat(4, 1fr); }
+}
+
+.connection-detail { margin: 10px 2px 0; color: var(--muted); font-size: .78rem; line-height: 1.4; text-align: center; }
+.version { display:block; margin-top:6px; color:#71839b; font-size:.7rem; }
+
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js"></script>
 </head>
 <body>
   <main class="app">
     <header class="topbar">
       <div>
         <h1>DriveAlert</h1>
-        <p id="subtitle">Detecção de fadiga pelo celular</p>
+        <p>iPhone + ESP32</p>
       </div>
-      <button id="settingsButton" class="icon-button" aria-label="Configurações">⚙️</button>
+      <span class="badge detected">V4 DEMO</span>
     </header>
 
     <section class="camera-card">
       <video id="camera" autoplay muted playsinline></video>
       <div id="cameraPlaceholder" class="camera-placeholder">
         <strong>Câmera desligada</strong>
-        <span>Toque em “Iniciar” para permitir o acesso.</span>
+        <span>Primeiro espere “ESP conectado”. Depois toque em Iniciar.</span>
       </div>
       <div class="camera-overlay">
         <span id="faceBadge" class="badge neutral">Sem análise</span>
-        <span id="mqttBadge" class="badge offline">ESP offline</span>
+        <span id="mqttBadge" class="badge offline">Conectando…</span>
       </div>
     </section>
+
+    <p id="connectionDetail" class="connection-detail">Abrindo o broker público…</p>
 
     <section id="stateCard" class="state-card normal">
       <span class="state-label">ESTADO</span>
       <strong id="stateText">PRONTO</strong>
-      <span id="eventText">Configure o MQTT e inicie a câmera.</span>
+      <span id="eventText">Aguardando o ESP32.</span>
     </section>
 
     <section class="score-card">
@@ -41,9 +237,7 @@
         <span>Índice de fadiga</span>
         <strong><span id="scoreValue">0</span>/100</strong>
       </div>
-      <div class="progress-track">
-        <div id="scoreBar" class="progress-bar"></div>
-      </div>
+      <div class="progress-track"><div id="scoreBar" class="progress-bar"></div></div>
     </section>
 
     <section class="metrics-grid">
@@ -56,48 +250,795 @@
     </section>
 
     <section class="controls">
-      <button id="startButton" class="primary">Iniciar</button>
-      <button id="calibrateButton">Recalibrar</button>
+      <button id="reconnectButton">Reconectar</button>
       <button id="testButton">Testar sirene</button>
+      <button id="startButton" class="primary">Iniciar câmera</button>
+      <button id="calibrateButton">Recalibrar</button>
       <button id="stopButton" class="danger">Parar</button>
     </section>
 
-    <p class="footnote">Mantenha esta página aberta, a tela ligada e o celular fixo no suporte.</p>
+    <p class="footnote">Sem HiveMQ, usuário ou senha. Mantenha os dados móveis ligados e a página aberta.<span class="version">DriveAlert Mobile V4 · chave da-68ab6057b4311302875e</span></p>
   </main>
 
-  <dialog id="settingsDialog">
-    <form id="settingsForm" method="dialog">
-      <div class="dialog-header">
-        <h2>Conexão do ESP32</h2>
-        <button id="closeSettings" type="button" class="icon-button">✕</button>
-      </div>
+  <script type="module">
+import {
+  FaceLandmarker,
+  FilesetResolver
+} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/vision_bundle.mjs";
 
-      <label>
-        URL WebSocket do HiveMQ
-        <input id="brokerUrl" required placeholder="wss://seu-cluster.hivemq.cloud:8884/mqtt">
-      </label>
+const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 
-      <label>
-        Usuário MQTT
-        <input id="mqttUser" required autocomplete="username">
-      </label>
+const CONFIG = {
+  calibrationMs: 7000,
+  detectIntervalMs: 85,
+  immediateEyeMs: 1300,
+  immediateComboMs: 650,
+  missingAfterRiskMs: 750,
+  headEventMs: 3000,
+  yawnEventMs: 1600,
+  recoveryIntervalMs: 3000,
+  emergencyClearMs: 2500,
+  alarmRefreshMs: 1000,
+  blinkWindowMs: 30000,
+  blinkLimit: 18,
+  perclosWindowMs: 30000,
+  perclosTrigger: 0.35
+};
 
-      <label>
-        Senha MQTT
-        <input id="mqttPassword" required type="password" autocomplete="current-password">
-      </label>
+const POINTS = {
+  longEyes: 35,
+  yawn: 18,
+  head: 12,
+  excessiveBlinks: 10,
+  perclos: 20
+};
 
-      <label>
-        Identificador do dispositivo
-        <input id="deviceId" required value="drivealert-pedro-01" pattern="[a-zA-Z0-9_-]+">
-      </label>
+const LEFT_EYE = [33, 160, 158, 133, 153, 144];
+const RIGHT_EYE = [362, 385, 387, 263, 373, 380];
 
-      <p class="dialog-note">Use uma credencial exclusiva do DriveAlert. Os dados ficam salvos somente neste navegador.</p>
+const dom = {
+  camera: document.querySelector("#camera"),
+  placeholder: document.querySelector("#cameraPlaceholder"),
+  faceBadge: document.querySelector("#faceBadge"),
+  mqttBadge: document.querySelector("#mqttBadge"),
+  stateCard: document.querySelector("#stateCard"),
+  stateText: document.querySelector("#stateText"),
+  eventText: document.querySelector("#eventText"),
+  scoreValue: document.querySelector("#scoreValue"),
+  scoreBar: document.querySelector("#scoreBar"),
+  eyeDuration: document.querySelector("#eyeDuration"),
+  headDuration: document.querySelector("#headDuration"),
+  earValue: document.querySelector("#earValue"),
+  mouthValue: document.querySelector("#mouthValue"),
+  perclosValue: document.querySelector("#perclosValue"),
+  blinkValue: document.querySelector("#blinkValue"),
+  startButton: document.querySelector("#startButton"),
+  calibrateButton: document.querySelector("#calibrateButton"),
+  testButton: document.querySelector("#testButton"),
+  stopButton: document.querySelector("#stopButton"),
+  reconnectButton: document.querySelector("#reconnectButton"),
+  connectionDetail: document.querySelector("#connectionDetail")
+};
 
-      <button class="primary" type="submit">Salvar e conectar</button>
-    </form>
-  </dialog>
+let faceLandmarker = null;
+let stream = null;
+let running = false;
+let mqttClient = null;
+let wakeLock = null;
+let lastDetectAt = 0;
+let lastVideoTime = -1;
+let latestEspStatusAt = 0;
 
-  <script type="module" src="app.js"></script>
+let calibration = createCalibration();
+let state = createDetectorState();
+
+function createCalibration() {
+  return {
+    active: false,
+    startedAt: 0,
+    samplesEar: [],
+    samplesMouth: [],
+    samplesHead: [],
+    earNormal: 0.28,
+    mouthNormal: 0.02,
+    headNormal: 0.22,
+    eyeLimit: 0.20,
+    mouthLimit: 0.075,
+    headLimit: 0.275
+  };
+}
+
+function createDetectorState() {
+  return {
+    score: 0,
+    earSmooth: null,
+    mouthSmooth: null,
+    headSmooth: null,
+    eyeStart: null,
+    headStart: null,
+    yawnStart: null,
+    eyeCounted: false,
+    headCounted: false,
+    yawnCounted: false,
+    lastFaceAt: 0,
+    lastRiskAt: 0,
+    safeSince: null,
+    emergency: false,
+    emergencyReason: "",
+    lastAlarmPublishAt: 0,
+    lastRecoveryAt: performance.now(),
+    lastPerclosPenaltyAt: 0,
+    blinks: [],
+    blinkTotal: 0,
+    eyeSamples: [],
+    lastEyeSampleAt: 0,
+    perclos: 0,
+    lastEvent: "Nenhum"
+  };
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function median(values) {
+  if (!values.length) return 0;
+  const ordered = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(ordered.length / 2);
+  return ordered.length % 2
+    ? ordered[middle]
+    : (ordered[middle - 1] + ordered[middle]) / 2;
+}
+
+function ema(previous, current, alpha) {
+  return previous == null ? current : previous * (1 - alpha) + current * alpha;
+}
+
+function pixelPoint(landmark) {
+  return {
+    x: landmark.x * dom.camera.videoWidth,
+    y: landmark.y * dom.camera.videoHeight
+  };
+}
+
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function calculateEar(indices, landmarks) {
+  const points = indices.map(index => pixelPoint(landmarks[index]));
+  const a = distance(points[1], points[5]);
+  const b = distance(points[2], points[4]);
+  const c = distance(points[0], points[3]);
+  return c > 0 ? (a + b) / (2 * c) : 0;
+}
+
+function calculateMouth(landmarks) {
+  const left = pixelPoint(landmarks[61]);
+  const right = pixelPoint(landmarks[291]);
+  const top = pixelPoint(landmarks[13]);
+  const bottom = pixelPoint(landmarks[14]);
+  const width = distance(left, right);
+  return width > 0 ? distance(top, bottom) / width : 0;
+}
+
+function calculateHeadMetric(landmarks) {
+  const eyeY = (landmarks[159].y + landmarks[386].y) / 2;
+  const faceHeight = Math.abs(landmarks[152].y - landmarks[10].y);
+  if (faceHeight <= 0) return 0;
+  return (landmarks[1].y - eyeY) / faceHeight;
+}
+
+function secondsSince(start, now) {
+  return start == null ? 0 : Math.max(0, (now - start) / 1000);
+}
+
+function setEvent(text) {
+  state.lastEvent = text;
+  dom.eventText.textContent = text;
+}
+
+function addScore(points, reason) {
+  state.score = clamp(state.score + points, 0, 100);
+  setEvent(`${reason}: +${points}`);
+}
+
+function startCalibration() {
+  calibration = createCalibration();
+  calibration.active = true;
+  calibration.startedAt = performance.now();
+  state = createDetectorState();
+  publishCommand("PARAR");
+  updateMainState("CALIBRANDO", "Olhe para frente, olhos abertos e boca fechada.", "warning");
+}
+
+function updateCalibration(ear, mouth, head, now) {
+  calibration.samplesEar.push(ear);
+  calibration.samplesMouth.push(mouth);
+  calibration.samplesHead.push(head);
+
+  const progress = clamp((now - calibration.startedAt) / CONFIG.calibrationMs, 0, 1);
+  updateMainState("CALIBRANDO", `Fique reto: ${Math.round(progress * 100)}%`, "warning");
+
+  if (progress < 1 || calibration.samplesEar.length < 35) return;
+
+  calibration.earNormal = median(calibration.samplesEar);
+  calibration.mouthNormal = median(calibration.samplesMouth);
+  calibration.headNormal = median(calibration.samplesHead);
+  calibration.eyeLimit = clamp(calibration.earNormal * 0.72, 0.15, 0.235);
+  calibration.mouthLimit = clamp(calibration.mouthNormal + 0.055, 0.055, 0.14);
+  calibration.headLimit = calibration.headNormal + 0.052;
+  calibration.active = false;
+
+  setEvent("Calibração concluída");
+}
+
+function registerEyeSample(closed, now) {
+  if (now - state.lastEyeSampleAt < 100) return;
+  state.lastEyeSampleAt = now;
+  state.eyeSamples.push({ time: now, closed });
+  const cutoff = now - CONFIG.perclosWindowMs;
+  state.eyeSamples = state.eyeSamples.filter(sample => sample.time >= cutoff);
+  if (state.eyeSamples.length) {
+    const closedCount = state.eyeSamples.filter(sample => sample.closed).length;
+    state.perclos = closedCount / state.eyeSamples.length;
+  }
+}
+
+function processEyes(closed, now) {
+  if (closed) {
+    if (state.eyeStart == null) {
+      state.eyeStart = now;
+      state.eyeCounted = false;
+    }
+    state.lastRiskAt = now;
+
+    const duration = now - state.eyeStart;
+    if (duration >= 900 && !state.eyeCounted) {
+      addScore(POINTS.longEyes, "Fechamento prolongado");
+      state.eyeCounted = true;
+    }
+  } else {
+    if (state.eyeStart != null) {
+      const duration = now - state.eyeStart;
+      if (duration >= 80 && duration <= 700) {
+        state.blinkTotal += 1;
+        state.blinks.push(now);
+      }
+    }
+    state.eyeStart = null;
+    state.eyeCounted = false;
+  }
+
+  const cutoff = now - CONFIG.blinkWindowMs;
+  state.blinks = state.blinks.filter(timestamp => timestamp >= cutoff);
+  if (state.blinks.length >= CONFIG.blinkLimit) {
+    addScore(POINTS.excessiveBlinks, "Piscadas excessivas");
+    state.blinks = [];
+  }
+}
+
+function processHead(headDown, eyeClosed, now) {
+  if (headDown) {
+    state.lastRiskAt = now;
+    if (state.headStart == null) {
+      state.headStart = now;
+      state.headCounted = false;
+    }
+    if (now - state.headStart >= CONFIG.headEventMs && !state.headCounted) {
+      addScore(POINTS.head + (eyeClosed ? 8 : 0), "Cabeça baixa prolongada");
+      state.headCounted = true;
+    }
+  } else {
+    state.headStart = null;
+    state.headCounted = false;
+  }
+}
+
+function processYawn(yawning, mouthValue, now) {
+  if (yawning) {
+    if (state.yawnStart == null) {
+      state.yawnStart = now;
+      state.yawnCounted = false;
+    }
+    const strongOpening = mouthValue > calibration.mouthLimit + 0.018;
+    if (now - state.yawnStart >= CONFIG.yawnEventMs && strongOpening && !state.yawnCounted) {
+      addScore(POINTS.yawn, "Bocejo detectado");
+      state.yawnCounted = true;
+    }
+  } else {
+    state.yawnStart = null;
+    state.yawnCounted = false;
+  }
+}
+
+function processPerclos(now) {
+  const hasFullWindow = state.eyeSamples.length >= 150;
+  if (
+    hasFullWindow &&
+    state.perclos >= CONFIG.perclosTrigger &&
+    now - state.lastPerclosPenaltyAt >= CONFIG.perclosWindowMs
+  ) {
+    addScore(POINTS.perclos, "PERCLOS elevado");
+    state.lastPerclosPenaltyAt = now;
+  }
+}
+
+function recoverIfSafe(safe, now) {
+  if (!safe) {
+    state.lastRecoveryAt = now;
+    return;
+  }
+  if (now - state.lastRecoveryAt >= CONFIG.recoveryIntervalMs) {
+    state.score = Math.max(0, state.score - 1);
+    state.lastRecoveryAt = now;
+  }
+}
+
+function activateEmergency(reason, now) {
+  if (!state.emergency) setEvent(reason);
+  state.emergency = true;
+  state.emergencyReason = reason;
+  state.safeSince = null;
+  if (now - state.lastAlarmPublishAt >= CONFIG.alarmRefreshMs) {
+    publishCommand("ALARME");
+    state.lastAlarmPublishAt = now;
+  }
+}
+
+function updateEmergency(facePresent, eyeClosed, headDown, now) {
+  const eyeMs = state.eyeStart == null ? 0 : now - state.eyeStart;
+  const comboStart = eyeClosed && headDown ? Math.max(state.eyeStart ?? now, state.headStart ?? now) : null;
+  const comboMs = comboStart == null ? 0 : now - comboStart;
+
+  if (eyeMs >= CONFIG.immediateEyeMs) {
+    activateEmergency("EMERGÊNCIA: olhos fechados", now);
+  } else if (comboMs >= CONFIG.immediateComboMs) {
+    activateEmergency("EMERGÊNCIA: olhos fechados e cabeça baixa", now);
+  } else if (state.score >= 100) {
+    activateEmergency("EMERGÊNCIA: fadiga crítica", now);
+  } else if (!facePresent && now - state.lastRiskAt < 1400 && now - state.lastFaceAt >= CONFIG.missingAfterRiskMs) {
+    activateEmergency("EMERGÊNCIA: rosto perdido após sinal de risco", now);
+  }
+
+  if (!state.emergency) return;
+
+  if (now - state.lastAlarmPublishAt >= CONFIG.alarmRefreshMs) {
+    publishCommand("ALARME");
+    state.lastAlarmPublishAt = now;
+  }
+
+  const safe = facePresent && !eyeClosed && !headDown;
+  if (safe) {
+    if (state.safeSince == null) state.safeSince = now;
+    if (now - state.safeSince >= CONFIG.emergencyClearMs) {
+      state.emergency = false;
+      state.emergencyReason = "";
+      state.safeSince = null;
+      publishCommand("PARAR");
+      setEvent("Condição segura confirmada");
+    }
+  } else {
+    state.safeSince = null;
+  }
+}
+
+function processFace(landmarks, now) {
+  state.lastFaceAt = now;
+
+  const leftEar = calculateEar(LEFT_EYE, landmarks);
+  const rightEar = calculateEar(RIGHT_EYE, landmarks);
+  const ear = (leftEar + rightEar) / 2;
+  const mouth = calculateMouth(landmarks);
+  const head = calculateHeadMetric(landmarks);
+
+  state.earSmooth = ema(state.earSmooth, ear, 0.28);
+  state.mouthSmooth = ema(state.mouthSmooth, mouth, 0.18);
+  state.headSmooth = ema(state.headSmooth, head, 0.12);
+
+  if (calibration.active) {
+    updateCalibration(state.earSmooth, state.mouthSmooth, state.headSmooth, now);
+    updateMetrics(false, false, now);
+    return;
+  }
+
+  const eyeClosed = state.earSmooth < calibration.eyeLimit;
+  const yawning = state.mouthSmooth > calibration.mouthLimit;
+  const headDown = state.headSmooth > calibration.headLimit;
+
+  registerEyeSample(eyeClosed, now);
+  processEyes(eyeClosed, now);
+  processHead(headDown, eyeClosed, now);
+  processYawn(yawning, state.mouthSmooth, now);
+  processPerclos(now);
+
+  const safe = !eyeClosed && !yawning && !headDown;
+  recoverIfSafe(safe, now);
+  if (safe && state.score < 35) {
+    calibration.headNormal = ema(calibration.headNormal, state.headSmooth, 0.002);
+    calibration.headLimit = calibration.headNormal + 0.052;
+  }
+
+  updateEmergency(true, eyeClosed, headDown, now);
+  updateMetrics(eyeClosed, headDown, now);
+
+  dom.faceBadge.textContent = eyeClosed || headDown ? "Sinal de risco" : "Rosto detectado";
+  dom.faceBadge.className = `badge ${eyeClosed || headDown ? "risk" : "detected"}`;
+}
+
+function processMissingFace(now) {
+  if (now - state.lastEyeSampleAt >= 100) {
+    state.lastEyeSampleAt = now;
+    state.eyeSamples.push({ time: now, closed: false });
+    const cutoff = now - CONFIG.perclosWindowMs;
+    state.eyeSamples = state.eyeSamples.filter(sample => sample.time >= cutoff);
+  }
+  updateEmergency(false, false, false, now);
+  dom.faceBadge.textContent = "Rosto não detectado";
+  dom.faceBadge.className = "badge neutral";
+  updateMetrics(false, false, now);
+}
+
+function updateMetrics(eyeClosed, headDown, now) {
+  dom.eyeDuration.textContent = `${secondsSince(state.eyeStart, now).toFixed(2).replace(".", ",")} s`;
+  dom.headDuration.textContent = `${secondsSince(state.headStart, now).toFixed(2).replace(".", ",")} s`;
+  dom.earValue.textContent = (state.earSmooth ?? 0).toFixed(3).replace(".", ",");
+  dom.mouthValue.textContent = (state.mouthSmooth ?? 0).toFixed(3).replace(".", ",");
+  dom.perclosValue.textContent = `${Math.round(state.perclos * 100)}%`;
+  dom.blinkValue.textContent = String(state.blinkTotal);
+  dom.scoreValue.textContent = String(state.score);
+  dom.scoreBar.style.width = `${state.score}%`;
+
+  if (state.score >= 75) dom.scoreBar.style.background = "var(--danger)";
+  else if (state.score >= 45) dom.scoreBar.style.background = "var(--warning)";
+  else dom.scoreBar.style.background = "var(--normal)";
+
+  if (state.emergency) {
+    updateMainState("EMERGÊNCIA", state.emergencyReason, "danger");
+  } else if (state.score >= 75) {
+    updateMainState("PERIGO", state.lastEvent, "danger");
+  } else if (state.score >= 45 || eyeClosed || headDown) {
+    updateMainState("ATENÇÃO", state.lastEvent, "warning");
+  } else if (!calibration.active) {
+    updateMainState("ACORDADO", state.lastEvent, "normal");
+  }
+}
+
+function updateMainState(title, description, className) {
+  dom.stateText.textContent = title;
+  dom.eventText.textContent = description;
+  dom.stateCard.className = `state-card ${className}`;
+}
+
+async function createFaceLandmarker() {
+  if (faceLandmarker) return faceLandmarker;
+  updateMainState("CARREGANDO IA", "Baixando o modelo facial…", "warning");
+  const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
+  );
+
+  const commonOptions = {
+    baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
+    runningMode: "VIDEO",
+    numFaces: 1,
+    minFaceDetectionConfidence: 0.55,
+    minFacePresenceConfidence: 0.55,
+    minTrackingConfidence: 0.55
+  };
+
+  try {
+    faceLandmarker = await FaceLandmarker.createFromOptions(vision, commonOptions);
+  } catch (error) {
+    console.warn("GPU indisponível, usando CPU", error);
+    commonOptions.baseOptions.delegate = "CPU";
+    faceLandmarker = await FaceLandmarker.createFromOptions(vision, commonOptions);
+  }
+  return faceLandmarker;
+}
+
+async function startCamera() {
+  if (running) return;
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error("O navegador não liberou a câmera. Abra o site por HTTPS.");
+  }
+
+  await createFaceLandmarker();
+  stream = await navigator.mediaDevices.getUserMedia({
+    video: {
+      facingMode: "user",
+      width: { ideal: 640 },
+      height: { ideal: 480 },
+      frameRate: { ideal: 24, max: 30 }
+    },
+    audio: false
+  });
+
+  dom.camera.srcObject = stream;
+  await dom.camera.play();
+  dom.placeholder.hidden = true;
+  running = true;
+  dom.startButton.textContent = "Executando";
+  dom.startButton.disabled = true;
+  await requestWakeLock();
+  startCalibration();
+  requestAnimationFrame(detectionLoop);
+}
+
+function stopCamera() {
+  running = false;
+  stream?.getTracks().forEach(track => track.stop());
+  stream = null;
+  dom.camera.srcObject = null;
+  dom.placeholder.hidden = false;
+  dom.startButton.textContent = "Iniciar";
+  dom.startButton.disabled = false;
+  publishCommand("PARAR");
+  updateMainState("PARADO", "A análise foi interrompida.", "normal");
+}
+
+async function detectionLoop(timestamp) {
+  if (!running) return;
+  requestAnimationFrame(detectionLoop);
+
+  if (timestamp - lastDetectAt < CONFIG.detectIntervalMs) return;
+  if (dom.camera.readyState < 2 || dom.camera.currentTime === lastVideoTime) return;
+
+  lastDetectAt = timestamp;
+  lastVideoTime = dom.camera.currentTime;
+
+  try {
+    const result = faceLandmarker.detectForVideo(dom.camera, timestamp);
+    if (result.faceLandmarks?.length) processFace(result.faceLandmarks[0], timestamp);
+    else processMissingFace(timestamp);
+  } catch (error) {
+    console.error(error);
+    updateMainState("ERRO NA IA", "Recarregue a página e tente novamente.", "danger");
+  }
+}
+
+
+const MQTT_CONFIG = {
+  url: "wss://broker.emqx.io:8084/mqtt",
+  deviceKey: "da-68ab6057b4311302875e",
+  maxAttempts: 4
+};
+
+let mqttConnecting = false;
+let mqttAttempt = 0;
+let mqttGeneration = 0;
+let mqttRetryTimer = null;
+let mqttWatchdog = null;
+let mqttFailureHandled = false;
+
+function topic(suffix) {
+  return `drivealert/v4/${MQTT_CONFIG.deviceKey}/${suffix}`;
+}
+
+function setMqttStatus(label, online = false, detail = "") {
+  dom.mqttBadge.textContent = label;
+  dom.mqttBadge.className = `badge ${online ? "online" : "offline"}`;
+  if (dom.connectionDetail) dom.connectionDetail.textContent = detail;
+}
+
+function clearMqttTimers() {
+  if (mqttRetryTimer) clearTimeout(mqttRetryTimer);
+  if (mqttWatchdog) clearTimeout(mqttWatchdog);
+  mqttRetryTimer = null;
+  mqttWatchdog = null;
+}
+
+function closeCurrentClient() {
+  if (!mqttClient) return;
+  try { mqttClient.removeAllListeners(); } catch {}
+  try { mqttClient.end(true); } catch {}
+  mqttClient = null;
+}
+
+function friendlyMqttError(error) {
+  const raw = String(error?.message || error || "erro desconhecido");
+  const lower = raw.toLowerCase();
+  if (lower.includes("connack timeout")) return "O broker não respondeu ao pedido MQTT.";
+  if (lower.includes("not authorized") || lower.includes("bad user")) return "Credenciais recusadas.";
+  if (lower.includes("websocket")) return "O WebSocket não abriu.";
+  if (lower.includes("network") || lower.includes("offline")) return "Sem acesso à internet.";
+  return raw;
+}
+
+function scheduleMqttRetry(reason, generation) {
+  if (generation !== mqttGeneration || mqttFailureHandled) return;
+  mqttFailureHandled = true;
+  mqttConnecting = false;
+  if (mqttWatchdog) clearTimeout(mqttWatchdog);
+  mqttWatchdog = null;
+  closeCurrentClient();
+
+  if (!navigator.onLine) {
+    setMqttStatus("Sem internet", false, "Ligue os dados móveis do iPhone.");
+    return;
+  }
+
+  if (mqttAttempt >= MQTT_CONFIG.maxAttempts) {
+    setMqttStatus("Conexão parada", false, `${reason} Toque em Reconectar.`);
+    return;
+  }
+
+  const waitSeconds = [2, 4, 8, 12][Math.max(0, mqttAttempt - 1)] || 12;
+  setMqttStatus(
+    "Tentando novamente…",
+    false,
+    `${reason} Próxima tentativa em ${waitSeconds} s (${mqttAttempt + 1}/${MQTT_CONFIG.maxAttempts}).`
+  );
+  mqttRetryTimer = setTimeout(() => connectMqtt(false), waitSeconds * 1000);
+}
+
+function connectMqtt(manual = false) {
+  if (manual) mqttAttempt = 0;
+  if (mqttConnecting || mqttClient?.connected) return;
+  if (!navigator.onLine) {
+    setMqttStatus("Sem internet", false, "Ligue os dados móveis do iPhone.");
+    return;
+  }
+  if (!window.mqtt?.connect) {
+    setMqttStatus("Biblioteca MQTT falhou", false, "Recarregue a página com internet.");
+    return;
+  }
+
+  clearMqttTimers();
+  closeCurrentClient();
+  mqttAttempt += 1;
+  mqttConnecting = true;
+  mqttFailureHandled = false;
+  latestEspStatusAt = 0;
+  const generation = ++mqttGeneration;
+
+  setMqttStatus(
+    "Conectando…",
+    false,
+    `Broker público: tentativa ${mqttAttempt}/${MQTT_CONFIG.maxAttempts}.`
+  );
+
+  const clientId = `drivealert-web-${Math.random().toString(16).slice(2, 12)}`;
+  try {
+    mqttClient = window.mqtt.connect(MQTT_CONFIG.url, {
+      clientId,
+      clean: true,
+      protocolId: "MQTT",
+      protocolVersion: 4,
+      keepalive: 30,
+      connectTimeout: 15000,
+      reconnectPeriod: 0,
+      resubscribe: false,
+      queueQoSZero: false
+    });
+  } catch (error) {
+    mqttConnecting = false;
+    scheduleMqttRetry(friendlyMqttError(error), generation);
+    return;
+  }
+
+  mqttWatchdog = setTimeout(() => {
+    if (generation === mqttGeneration && !mqttClient?.connected) {
+      scheduleMqttRetry("Tempo esgotado ao conectar.", generation);
+    }
+  }, 18000);
+
+  mqttClient.on("connect", () => {
+    if (generation !== mqttGeneration) return;
+    mqttFailureHandled = false;
+    mqttConnecting = false;
+    if (mqttWatchdog) clearTimeout(mqttWatchdog);
+    mqttWatchdog = null;
+    mqttAttempt = 0;
+    setMqttStatus("MQTT conectado", true, "Aguardando resposta do ESP32…");
+
+    mqttClient.subscribe(topic("status"), { qos: 0 }, error => {
+      if (generation !== mqttGeneration) return;
+      if (error) {
+        scheduleMqttRetry(`Erro ao assinar tópico: ${friendlyMqttError(error)}`, generation);
+        return;
+      }
+      publishCommand("PING");
+    });
+  });
+
+  mqttClient.on("message", (receivedTopic, payload) => {
+    if (generation !== mqttGeneration || receivedTopic !== topic("status")) return;
+    latestEspStatusAt = Date.now();
+    const message = payload.toString();
+    if (message.startsWith("ONLINE")) {
+      setMqttStatus("ESP conectado", true, `Status: ${message.replace("ONLINE:", "")}.`);
+    } else {
+      setMqttStatus("ESP offline", false, message || "Sem resposta do dispositivo.");
+    }
+  });
+
+  mqttClient.on("error", error => {
+    if (generation !== mqttGeneration) return;
+    console.error("MQTT", error);
+    scheduleMqttRetry(friendlyMqttError(error), generation);
+  });
+
+  mqttClient.on("close", () => {
+    if (generation !== mqttGeneration || mqttFailureHandled) return;
+    scheduleMqttRetry("A conexão foi fechada.", generation);
+  });
+
+  mqttClient.on("offline", () => {
+    if (generation !== mqttGeneration) return;
+    setMqttStatus("MQTT offline", false, "A conexão com a internet caiu.");
+  });
+}
+
+function publishCommand(command) {
+  if (!mqttClient?.connected) return false;
+  try {
+    mqttClient.publish(topic("comando"), command, { qos: 0, retain: false });
+    return true;
+  } catch (error) {
+    console.error("Falha ao publicar", error);
+    return false;
+  }
+}
+
+async function requestWakeLock() {
+  try {
+    if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
+  } catch (error) {
+    console.warn("Wake Lock indisponível", error);
+  }
+}
+
+dom.startButton.addEventListener("click", async () => {
+  try {
+    await startCamera();
+  } catch (error) {
+    console.error(error);
+    updateMainState("NÃO INICIOU", error.message, "danger");
+  }
+});
+
+dom.calibrateButton.addEventListener("click", () => {
+  if (running) startCalibration();
+});
+
+dom.testButton.addEventListener("click", () => {
+  const sent = publishCommand("ALARME");
+  setEvent(sent ? "Teste de sirene enviado" : "ESP ainda não conectado");
+});
+
+dom.stopButton.addEventListener("click", () => {
+  state.emergency = false;
+  state.score = 0;
+  publishCommand("PARAR");
+  setEvent("Alarme interrompido manualmente");
+  updateMetrics(false, false, performance.now());
+});
+
+dom.reconnectButton.addEventListener("click", () => connectMqtt(true));
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    if (running) requestWakeLock();
+    if (!mqttClient?.connected && navigator.onLine) connectMqtt(true);
+  }
+});
+
+window.addEventListener("online", () => connectMqtt(true));
+window.addEventListener("offline", () => {
+  clearMqttTimers();
+  closeCurrentClient();
+  mqttConnecting = false;
+  setMqttStatus("Sem internet", false, "Ligue os dados móveis do iPhone.");
+});
+
+window.setInterval(() => {
+  if (mqttClient?.connected && latestEspStatusAt && Date.now() - latestEspStatusAt > 12000) {
+    setMqttStatus("ESP sem resposta", false, "O MQTT funciona, mas o ESP32 não respondeu nos últimos 12 s.");
+  }
+}, 3000);
+
+connectMqtt(true);
+
+  </script>
 </body>
 </html>
