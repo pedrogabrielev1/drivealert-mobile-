@@ -604,7 +604,8 @@ function connectMqtt() {
 
   mqttClient.on("error", error => {
     console.error("MQTT", error);
-    dom.mqttBadge.textContent = "Erro MQTT";
+    const detail = error?.message || "erro desconhecido";
+    dom.mqttBadge.textContent = `Erro MQTT: ${detail}`;
     dom.mqttBadge.className = "badge offline";
   });
 
